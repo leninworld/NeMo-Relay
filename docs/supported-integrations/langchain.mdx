@@ -160,6 +160,38 @@ wrappers change it. It records the response after those wrappers return.
 Changes to graph state after the Relay wrapper returns are outside the
 recorded call.
 
+### Human-in-the-Loop Tool Reviews
+
+Place `HumanInTheLoopMiddleware` before `NemoRelayMiddleware` when reviewers
+can edit tool arguments. The review wrapper then applies the edit before the
+request reaches Relay:
+
+```python
+from langchain.agents import create_agent
+from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langgraph.checkpoint.memory import InMemorySaver
+from nemo_relay.integrations.langchain import NemoRelayMiddleware
+
+agent = create_agent(
+    model="nvidia:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    tools=[get_weather],
+    middleware=[
+        HumanInTheLoopMiddleware(interrupt_on={"get_weather": True}),
+        NemoRelayMiddleware(),
+    ],
+    checkpointer=InMemorySaver(),
+)
+```
+
+With this order, Relay's conditional-execution guardrails, tool start event,
+and exported span tool input see the reviewer-edited arguments. If Relay comes
+first, it wraps the review and sees the model's original arguments, even when
+the tool later runs with edited arguments. The same rule applies to other
+middleware that rewrites tool arguments.
+
+In this order, Relay records the tool result before the review middleware adds
+its edit notice, so the Relay tool end event does not include that notice.
+
 `NemoRelayCallbackHandler` creates scopes for the agent run. It does not change
 the middleware order. Use the middleware to route model and tool calls through
 Relay.

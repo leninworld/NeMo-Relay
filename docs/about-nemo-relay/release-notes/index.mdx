@@ -445,6 +445,12 @@ Review these limits when you plan an upgrade.
   Refer to [Model Pricing](/configure-plugins/model-pricing).
 - Python request middleware returns a new `LLMRequest` to change content.
   Flush native subscribers before reading output from their async callbacks.
+- Deep Agents adds the review middleware created by its top-level `interrupt_on`
+  option after Relay in the middleware chain, so Relay evaluates guardrails and
+  records tool starts with the model's original arguments, before the review
+  middleware applies reviewer edits. Use custom review middleware when
+  Relay must see the edited arguments. Refer to
+  [Deep Agents Middleware Ordering](/supported-integrations/deepagents#middleware-ordering).
 
 ## Previous Releases
 

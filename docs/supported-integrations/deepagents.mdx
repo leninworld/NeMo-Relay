@@ -149,6 +149,50 @@ Refer to
 [LangChain middleware ordering](/supported-integrations/langchain#middleware-ordering)
 for guidance on retries and caches.
 
+### Human-in-the-Loop Tool Reviews
+
+Deep Agents adds the review middleware created by its top-level `interrupt_on`
+option after custom middleware. Relay is custom middleware, so both `position`
+values place it outside that review. Relay's conditional-execution guardrails,
+tool start event, and exported span tool input therefore see the model's
+original arguments, not arguments edited by the reviewer.
+
+To make Relay evaluate the edited arguments, omit the top-level `interrupt_on`
+option. Pass your own `HumanInTheLoopMiddleware` and keep the default
+`position="inner"` so Relay is placed after the review middleware:
+
+```python
+from deepagents import create_deep_agent
+from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langgraph.checkpoint.memory import InMemorySaver
+from nemo_relay.integrations.deepagents import add_nemo_relay_integration
+
+
+def get_weather(city: str) -> str:
+    """Return the weather for a city."""
+    return f"It is sunny in {city}."
+
+
+review_middleware = HumanInTheLoopMiddleware(
+    interrupt_on={"get_weather": True},
+)
+
+agent = create_deep_agent(
+    **add_nemo_relay_integration(
+        model="nvidia:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        tools=[get_weather],
+        middleware=[review_middleware],
+        position="inner",
+        checkpointer=InMemorySaver(),
+    )
+)
+```
+
+The automatically configured `general-purpose` subagent does not inherit this
+review middleware. If it also needs review, provide a dictionary subagent named
+`general-purpose` with its own review middleware. That replaces the default
+subagent, and the helper adds Relay to the dictionary subagent.
+
 ## Verify the Integration
 
 The integration works correctly when:
